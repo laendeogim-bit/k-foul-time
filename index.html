@@ -160,13 +160,13 @@ if(x[2]=='G'){y.G++;if(x[3]&&p[x[3]])p[x[3]].A++}else y[x[2]]++}));return Object
 const byeOf=(lg,rd)=>{if(!rd||!/^[AB]$/.test(lg))return'';const ts=Object.keys(S.teams).filter(k=>S.teams[k].lg==lg);if(ts.length%2==0||ts.length<3)return'';const ms=S.matches.filter(x=>x.lg==lg&&x.rd==rd&&!x.sg);if(ms.length*2!=ts.length-1)return'';const u=new Set();ms.forEach(x=>{u.add(x.h);u.add(x.a)});const r=ts.filter(k=>!u.has(k));return r.length==1?r[0]:''};
 const byeRow=(m,bf)=>{if(m.sg)return'';const k=byeOf(m.lg,m.rd);return k&&(!bf||bf(k))?`<div style="text-align:center;color:var(--mut);font-size:13px;padding:9px;border:1px dashed var(--ln);border-radius:10px;margin-bottom:6px">부전 · ${dot(k)} ${tn(k)}</div>`:''};
 function row(m){const s=sc(m);
-return `<button class="m ${isLive(m)?'live':''}" data-m="${e(m.id)}"><span class="t">${tn(m.h)}${dot(m.h)}</span><span><span class="sc">${m.st=='NS'?'vs':s[0]+' : '+s[1]}</span><small>${lab(m)} · ${e(String(m.date||'').slice(5).replace('-','/'))}</small></span><span class="t">${dot(m.a)}${tn(m.a)}</span></button>`}
+return `<button class="m ${isLive(m)?'live':''}" data-m="${e(m.id)}"><span class="t">${tn(m.h)}${dot(m.h)}</span><span><span class="sc">${m.st=='NS'?'vs':s[0]+' : '+s[1]}</span><small>${lab(m)} · ${e(String(m.date||'').slice(5).replace('-','/'))}${m.tm?' '+e(m.tm):''}</small></span><span class="t">${dot(m.a)}${tn(m.a)}</span></button>`}
 function list(ms,why,bf){if(!ms.length)return`<div class="empty">${why}</div>`;
 const g={};ms.forEach(m=>{const k=rdl(m)?(m.lg||'')+'|'+rdl(m):'d|'+m.date;(g[k]=g[k]||[]).push(m)});
 const first=k=>g[k].map(m=>m.date).sort()[0];
 return Object.keys(g).sort((a,b)=>first(a)<first(b)?-1:first(a)>first(b)?1:(g[a][0].lg>g[b][0].lg?1:-1)).map(k=>{const m0=g[k][0];let h;
 if(rdl(m0))h=`${lgf?'':(LG[m0.lg]||'')+' '}${rdl(m0)}`;else{const n=new Date(m0.date+'T00:00');h=`${n.getMonth()+1}월 ${n.getDate()}일 ${'일월화수목금토'[n.getDay()]}요일${m0.date==D0()?' (오늘)':''}`}
-return`<div class="day">${h}</div>`+g[k].sort((a,b)=>a.date<b.date?-1:1).map(row).join('')+(rdl(m0)?byeRow(m0,bf):'')}).join('')}
+return`<div class="day">${h}</div>`+g[k].sort((a,b)=>(a.date+' '+(a.tm||'99:99'))<(b.date+' '+(b.tm||'99:99'))?-1:1).map(row).join('')+(rdl(m0)?byeRow(m0,bf):'')}).join('')}
 const pills=(a,cur,at)=>`<div class="sel">${a.map(([v,l])=>`<button ${at}="${v}" class="${cur==v?'on':''}">${l}</button>`).join('')}</div>`;
 const stars=k=>`<button class="star ${fav.includes(k)?'on':''}" data-fav="${k}" aria-label="${tn(k)} 즐겨찾기">${fav.includes(k)?'★':'☆'}</button>`;
 const tOpts=()=>Object.keys(S.teams).map(k=>`<option value="${k}">${tn(k)} (${S.teams[k].lg})</option>`).join('');
@@ -181,7 +181,7 @@ return`<div class="fr">승강 티켓 <input id="sn" type="number" min="0" value=
 <h3>팀</h3>`+ks.map(k=>`<div class="tm"><div class="fr"><input id="tn_${k}" value="${e(S.teams[k].n)}"><select id="tl_${k}">${['A','B'].map(l=>`<option value="${l}" ${S.teams[k].lg==l?'selected':''}>${LG[l]}</option>`).join('')}</select><input id="tc_${k}" type="color" value="${col(S.teams[k].c)}"><button data-saveteam="${k}">저장</button><button class="dn" data-delteam="${k}">삭제</button></div></div>`).join('')+`<button class="nb" data-newteam="A">A리그 팀 추가</button> <button class="nb" data-newteam="B">B리그 팀 추가</button>
 <h3>선수 등록</h3><div class="fr"><input id="apn" placeholder="선수 이름"><select id="apt">${fOpts('')}</select><button data-addp>등록</button></div>
 <h3>선수 목록 (${ps.length}명)</h3>`+(ps.length?ps.map(i=>`<div class="pr"><input id="pnm_${i}" value="${e(S.players[i].n)}"><select data-mv="${i}" aria-label="소속 변경">${fOpts(S.players[i].t)}</select><button class="nb" data-savep="${i}">이름 저장</button><button class="nb dn" data-delp="${i}">삭제</button></div>`).join(''):'<div class="empty">등록된 선수가 없습니다. 위에서 먼저 선수를 등록하세요.</div>')+`
-<h3>경기 추가</h3><div class="fr"><select id="al">${Object.entries(LG).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><select id="ah">${tOpts()}</select> vs <select id="aa">${tOpts()}</select><select id="as"><option value="">단계 없음</option>${Object.entries(SG).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><input id="ar" type="number" min="0" placeholder="라운드" value="1" style="width:76px"><input id="ad" type="date" value="${D0()}"><button data-addm>추가</button></div>
+<h3>경기 추가</h3><div class="fr"><select id="al">${Object.entries(LG).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><select id="ah">${tOpts()}</select> vs <select id="aa">${tOpts()}</select><select id="as"><option value="">단계 없음</option>${Object.entries(SG).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><input id="ar" type="number" min="0" placeholder="라운드" value="1" style="width:76px"><input id="ad" type="date" value="${D0()}"><input id="at" type="time" aria-label="경기 시간"><button data-addm>추가</button></div>
 <p><button class="nb dn" data-clear>${cf=='c'?'한 번 더 누르면 전부 삭제':'모든 데이터 지우기'}</button></p>`}
 function views(){
 if(!ok())return`<div class="empty">${cfgMissing?'Firebase 설정이 필요합니다. README의 설정 방법을 따라 주세요.':dbOff?'데이터베이스에 연결할 수 없습니다. 잠시 후 다시 시도하세요.':loadErr?'데이터를 불러오지 못했습니다. 페이지를 새로 열어 주세요.':slow?'연결이 느립니다. 잠시만 기다려 주세요…':'불러오는 중…'}</div>`;
@@ -201,6 +201,7 @@ const all=`<optgroup label="${tn(m.h)}">${op('h')}</optgroup><optgroup label="${
 return`<div class="adm"><h2>경기 관리</h2><div class="sel">${Object.keys(ST).map(k=>`<button data-setst="${k}" class="${m.st==k?'on':''}">${ST[k]}</button>`).join('')}</div>
 <div class="fr"><label>선수</label><select id="ep">${all}</select><select id="ek"><option value="G">득점</option><option value="Y">경고</option><option value="R">퇴장</option></select></div>
 <div class="fr"><label>도움</label><select id="ea"><option value="">도움 없음</option>${all}</select><button data-addev>기록 추가</button></div>
+<div class="fr"><label>날짜·시간</label><input id="md" type="date" value="${e(m.date||D0())}"><input id="mt" type="time" value="${e(m.tm||'')}"><button data-setdt>변경</button></div>
 <div class="fr"><label>라운드·단계</label><input id="rd" type="number" min="0" value="${+m.rd||0}" style="width:64px"><select id="sgx"><option value="">단계 없음</option>${Object.entries(SG).map(([k,v])=>`<option value="${k}" ${m.sg==k?'selected':''}>${v}</option>`).join('')}</select><button data-setrd>설정</button><small style="color:var(--mut)">단계를 고르면 라운드 대신 표시됩니다</small></div>
 <h2 style="margin-top:10px">선발 라인업</h2><div class="ros">${['h','a'].map(sd=>`<div><b>${tn(sd=='h'?m.h:m.a)}</b>${roster(sd=='h'?m.h:m.a).map(i=>`<div><label><input type="checkbox" data-lu="${sd}:${i}" ${((m.lu||{})[sd]||[]).includes(i)?'checked':''}> ${pn(i)}</label></div>`).join('')||'<div><small style="color:var(--mut)">선수 없음</small></div>'}</div>`).join('')}</div>
 <div class="fr"><button class="dn" data-delm>${cf=='m'?'한 번 더 누르면 삭제':'경기 삭제'}</button></div></div>`}
@@ -256,6 +257,7 @@ if(g('data-apgo')!==null){tab='a';ap=false;q='';$('q').value='';return render()}
 if(g('data-aplock')!==null){admin=false;ap=false;tab='m';open=null;if(authApi)authApi.signOut(auth);return render()}
 if(admin){
 if((v=g('data-setst'))!==null&&m)return upd('matches',m.id,{st:v});
+if(g('data-setdt')!==null&&m)return upd('matches',m.id,{date:$('md').value||D0(),tm:$('mt').value||''});
 if(g('data-setrd')!==null&&m)return upd('matches',m.id,{rd:Math.max(0,+$('rd').value||0),sg:$('sgx').value});
 if(g('data-addev')!==null&&m){if(!$('ep').value)return toast('먼저 두 팀에 선수를 배정하세요');const[s,id]=$('ep').value.split(':'),k=$('ek').value,a=$('ea').value,x=[s,id,k];
 if(k=='G'&&a){const[s2,id2]=a.split(':');if(s2==s&&id2!=id)x.push(id2)}
@@ -263,7 +265,7 @@ return upd('matches',m.id,{ev:[...m.ev,x]})}
 if((v=g('data-delev'))!==null&&m)return upd('matches',m.id,{ev:m.ev.filter((_,i)=>i!=+v)});
 if(g('data-delm')!==null&&m){if(cf!='m'){cf='m';return render()}cf='';open=null;del('matches',m.id);return render()}
 if(g('data-slots')!==null)return put('league','config',{slots:Math.max(0,+$('sn').value||0),cp:Math.max(0,+$('cn').value||0)});
-if(g('data-addm')!==null){const h=$('ah').value,a=$('aa').value;if(!h||!a||h==a)return toast('서로 다른 두 팀을 고르세요');return put('matches','m'+Date.now().toString(36)+Math.floor(Math.random()*99),{date:$('ad').value||D0(),lg:$('al').value,rd:Math.max(0,+$('ar').value||0),sg:$('as').value,h,a,st:'NS',ev:[],lu:{h:[],a:[]}})}
+if(g('data-addm')!==null){const h=$('ah').value,a=$('aa').value;if(!h||!a||h==a)return toast('서로 다른 두 팀을 고르세요');return put('matches','m'+Date.now().toString(36)+Math.floor(Math.random()*99),{date:$('ad').value||D0(),tm:$('at').value||'',lg:$('al').value,rd:Math.max(0,+$('ar').value||0),sg:$('as').value,h,a,st:'NS',ev:[],lu:{h:[],a:[]}})}
 if(g('data-addp')!==null){const n=$('apn').value.trim(),t=$('apt').value;if(!n)return toast('선수 이름을 입력하세요');$('apn').value='';return put('players','p'+Date.now().toString(36)+Math.floor(Math.random()*99),{n,t,h:t?[[t,D0()]]:[]})}
 if((v=g('data-savep'))!==null){const p=S.players[v];if(!p)return;return upd('players',v,{n:$('pnm_'+v).value.trim()||p.n})}
 if((v=g('data-delp'))!==null){if(S.matches.some(x=>x.ev.some(y=>y[1]==v||y[3]==v)))return toast('경기 기록이 있는 선수는 삭제할 수 없습니다');return del('players',v)}
