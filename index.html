@@ -80,7 +80,7 @@ h3{font:400 17px "Black Han Sans",sans-serif;margin:18px 0 6px}.dn{color:var(--r
 <body>
 <div class="w">
 <header><span class="logo" role="img" aria-label="K-Foul Time 로고"></span><h1>한국반칙축구리그연맹</h1><button class="star" id="th" aria-label="테마 변경">◐</button></header>
-<input id="q" type="search" placeholder="선수 검색 · 경기 검색 (예: 전복 VS YM)" aria-label="선수 또는 경기 검색">
+<input id="q" type="search" placeholder="선수, 팀 검색" aria-label="선수, 팀 검색">
 <nav class="tabs" id="tabs"></nav>
 <main id="v"></main>
 <p class="note" id="sv"></p>
@@ -97,7 +97,7 @@ const pn=i=>e(S.players[i]?S.players[i].n:'?');
 const col=c=>/^#[0-9a-f]{6}$/i.test(c)?c:'#888888';
 const dot=k=>`<i class="dot" style="background:${col(S.teams[k]?S.teams[k].c:'')}"></i>`;
 const SG={R16:'16강전',QF:'8강전',SF:'4강전',P3:'3·4위전',F:'결승전'},LG={A:'A리그',B:'B리그',PO:'승강전',T:'토너먼트',CP:'A리그 우승 PO'},ST={NS:'경기 전','1H':'전반',HT:'하프타임','2H':'후반',FT:'경기 후'};
-let tab='m',mv='u',ts='d',open=null,sort='G',fav=[],admin=false,cf='',lgf='',sl='A',q='',lastKey='',ap=false;
+let tab='m',mv='u',ts='d',msa='',msb='',open=null,sort='G',fav=[],admin=false,cf='',lgf='',sl='A',q='',lastKey='',ap=false;
 let db=null,authApi=null,auth=null,cfgMissing=false,dbOff=false,loadErr=false,slow=false,errMsg='',pend=0,chain=Promise.resolve(),got={},fc={},tmr=0,prev={};
 try{fav=JSON.parse(localStorage.getItem('fav')||'[]')}catch(x){}
 try{prev=JSON.parse(localStorage.getItem('g')||'{}')}catch(x){}
@@ -175,12 +175,9 @@ const fOpts=sel=>`<option value="">FA (무소속)</option>`+Object.keys(S.teams)
 const noTeam=()=>`<div class="empty">${admin?'아직 팀이 없습니다. 관리 탭에서 팀을 추가하세요.':'아직 등록된 팀이 없습니다.'}</div>`;
 const stat=p=>`<td>${p.G}</td><td>${p.A}</td><td>${p.Y}</td><td>${p.R}</td>`;
 const ptable=(r,sub)=>`<div class="sc2"><table><tr><th class="n">선수</th><th>골</th><th>도움</th><th>경고</th><th>퇴장</th></tr>`+r.map(p=>`<tr class="clk" data-p="${p.id}"><td class="n"><b>${e(p.n)}</b> <small style="color:var(--mut)">${p.t&&S.teams[p.t]?tn(p.t):'FA'}${sub&&p.t&&S.teams[p.t]?' · '+LG[S.teams[p.t].lg]:''}</small></td>${stat(p)}</tr>`).join('')+'</table></div>';
-function found(){const vs=q.match(/^(.+?)\s*(?:vs\.?|:)\s*(.+)$/i);
-if(vs){const nm=s=>String(s).toLowerCase().replace(/\s+/g,''),A=nm(vs[1]),B=nm(vs[2]),hit=(k,x)=>S.teams[k]&&nm(S.teams[k].n).includes(x);
-const r=S.matches.filter(m=>(hit(m.h,A)&&hit(m.a,B))||(hit(m.h,B)&&hit(m.a,A)));
-return r.length?`<div class="day">${e(vs[1].trim())} vs ${e(vs[2].trim())}</div>`+list(r,'',null,true):'<div class="empty">해당하는 경기가 없습니다. 팀 이름을 확인해 주세요.</div>'}
-const k=q.toLowerCase(),r=players().filter(p=>String(p.n).toLowerCase().includes(k));
-return r.length?ptable(r,1):'<div class="empty">검색 결과가 없습니다.</div>'}
+function found(){const k=q.toLowerCase(),tk=Object.keys(S.teams).filter(x=>String(S.teams[x].n).toLowerCase().includes(k)),r=players().filter(p=>String(p.n).toLowerCase().includes(k));
+const h=(tk.length?`<h3>팀</h3><div class="grid">`+tk.map(x=>`<div class="tc" data-t="${x}">${dot(x)}<span>${tn(x)}</span>${stars(x)}</div>`).join('')+'</div>':'')+(r.length?`<h3>선수</h3>`+ptable(r,1):'');
+return h||'<div class="empty">검색 결과가 없습니다.</div>'}
 function manage(){const ks=Object.keys(S.teams),ps=Object.keys(S.players);
 return`<div class="fr">승강 티켓 <input id="sn" type="number" min="0" value="${S.slots}"> A리그 우승 PO 진출 <input id="cn" type="number" min="0" value="${CP()}"><button data-slots>저장</button></div>
 <h3>팀</h3>`+ks.map(k=>`<div class="tm"><div class="fr"><input id="tn_${k}" value="${e(S.teams[k].n)}"><select id="tl_${k}">${['A','B'].map(l=>`<option value="${l}" ${S.teams[k].lg==l?'selected':''}>${LG[l]}</option>`).join('')}</select><input id="tc_${k}" type="color" value="${col(S.teams[k].c)}"><button data-saveteam="${k}">저장</button><button class="dn" data-delteam="${k}">삭제</button></div></div>`).join('')+`<button class="nb" data-newteam="A">A리그 팀 추가</button> <button class="nb" data-newteam="B">B리그 팀 추가</button>
@@ -188,13 +185,18 @@ return`<div class="fr">승강 티켓 <input id="sn" type="number" min="0" value=
 <h3>선수 목록 (${ps.length}명)</h3>`+(ps.length?ps.map(i=>`<div class="pr"><input id="pnm_${i}" value="${e(S.players[i].n)}"><select data-mv="${i}" aria-label="소속 변경">${fOpts(S.players[i].t)}</select><button class="nb" data-savep="${i}">이름 저장</button><button class="nb dn" data-delp="${i}">삭제</button></div>`).join(''):'<div class="empty">등록된 선수가 없습니다. 위에서 먼저 선수를 등록하세요.</div>')+`
 <h3>경기 추가</h3><div class="fr"><select id="al">${Object.entries(LG).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><select id="ah">${tOpts()}</select> vs <select id="aa">${tOpts()}</select><select id="as"><option value="">단계 없음</option>${Object.entries(SG).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><input id="ar" type="number" min="0" placeholder="라운드" value="1" style="width:76px"><input id="ad" type="date" value="${D0()}"><input id="at" type="time" aria-label="경기 시간"><button data-addm>추가</button></div>
 <p><button class="nb dn" data-clear>${cf=='c'?'한 번 더 누르면 전부 삭제':'모든 데이터 지우기'}</button></p>`}
-const mvPills=()=>pills([['u','예정·진행'],['p','저번 경기']],mv,'data-mv');
+const tSel=s=>Object.keys(S.teams).map(k=>`<option value="${k}" ${s==k?'selected':''}>${tn(k)}</option>`).join('');
+const msBox=()=>`<div class="fr"><select data-ms="a" aria-label="팀 선택"><option value="">팀 선택</option>${tSel(msa)}</select> vs <select data-ms="b" aria-label="팀 선택"><option value="">팀 선택</option>${tSel(msb)}</select>${msa||msb?'<button class="nb" data-msx>초기화</button>':''}</div>`;
+function msResult(){const a=msa,b=msb;if(a&&b&&a==b)return'<div class="empty">서로 다른 두 팀을 고르세요.</div>';
+const r=S.matches.filter(m=>a&&b?(m.h==a&&m.a==b)||(m.h==b&&m.a==a):m.h==(a||b)||m.a==(a||b));
+return`<div class="day">${a&&b?tn(a)+' vs '+tn(b):tn(a||b)+' 경기'} (예정·종료 전체)</div>`+list(r,'해당하는 경기가 없습니다.',null,true)}
+const mvPills=()=>pills([['u','예정·진행'],['p','저번 경기']],mv,'data-mvw');
 const mvF=ms=>ms.filter(m=>mv=='p'?m.st=='FT':m.st!='FT');
 const mvWhy=a=>mv=='p'?'끝난 경기가 아직 없습니다.':a;
 function views(){
 if(!ok())return`<div class="empty">${cfgMissing?'Firebase 설정이 필요합니다. README의 설정 방법을 따라 주세요.':dbOff?'데이터베이스에 연결할 수 없습니다. 잠시 후 다시 시도하세요.':loadErr?'데이터를 불러오지 못했습니다. 페이지를 새로 열어 주세요.':slow?'연결이 느립니다. 잠시만 기다려 주세요…':'불러오는 중…'}</div>`;
 if(q)return found();
-if(tab=='m')return mvPills()+pills([['','전체'],['A','A리그'],['B','B리그'],['PO','승강전'],['T','토너먼트'],['CP','A리그 우승 PO']],lgf,'data-lgf')+list(mvF(S.matches.filter(m=>!lgf||m.lg==lgf)),mvWhy(S.matches.length?'예정된 경기가 없습니다. 끝난 경기는 저번 경기 탭에서 볼 수 있습니다.':admin?'경기가 없습니다. 관리 탭에서 경기를 추가하세요.':'등록된 경기가 없습니다.'),null,mv=='p');
+if(tab=='m')return msBox()+(msa||msb?msResult():mvPills()+pills([['','전체'],['A','A리그'],['B','B리그'],['PO','승강전'],['T','토너먼트'],['CP','A리그 우승 PO']],lgf,'data-lgf')+list(mvF(S.matches.filter(m=>!lgf||m.lg==lgf)),mvWhy(S.matches.length?'예정된 경기가 없습니다. 끝난 경기는 저번 경기 탭에서 볼 수 있습니다.':admin?'경기가 없습니다. 관리 탭에서 경기를 추가하세요.':'등록된 경기가 없습니다.'),null,mv=='p'));
 if(tab=='f')return mvPills()+list(mvF(S.matches.filter(m=>fav.includes(m.h)||fav.includes(m.a))),mvWhy(fav.length?'예정된 경기가 없습니다. 끝난 경기는 저번 경기 탭에서 볼 수 있습니다.':'팀 탭에서 ☆를 눌러 즐겨찾기를 추가하세요.'),k=>fav.includes(k),mv=='p');
 if(tab=='a')return manage();
 if(tab=='s'){const t=table(sl),n=S.slots;
@@ -245,7 +247,8 @@ async function tryPw(){const w=$('apw');if(!w)return;if(!authApi)return toast('�
 try{await authApi.signInWithEmailAndPassword(auth,window.FIREBASE_CONFIG.adminEmail,w.value.length<6?w.value+'00':w.value);admin=true;ap=false;tab='a';q='';$('q').value='';render()}catch(x){toast('로그인 실패: '+(x&&x.code||x));w.value=''}}
 document.addEventListener('keydown',ev=>{if(ev.key=='Enter'&&ev.target.id=='apw')tryPw()});
 $('q').addEventListener('input',x=>{q=x.target.value.trim();render()});
-document.addEventListener('change',ev=>{const l=ev.target.closest('[data-lu]');
+document.addEventListener('change',ev=>{const sx=ev.target.closest('[data-ms]');if(sx){if(sx.dataset.ms=='a')msa=sx.value;else msb=sx.value;return render()}
+const l=ev.target.closest('[data-lu]');
 if(l&&admin&&open&&open.m!=null){const mm=M(open.m);if(!mm)return;const[sd,id]=l.dataset.lu.split(':'),lu=cl(mm.lu||{h:[],a:[]});const a=lu[sd]=lu[sd]||[],i=a.indexOf(id);if(l.checked&&i<0)a.push(id);if(!l.checked&&i>=0)a.splice(i,1);return upd('matches',mm.id,{lu})}
 const s=ev.target.closest('[data-mv]');if(!s||!admin)return;const id=s.dataset.mv,p=S.players[id];if(!p||p.t==s.value)return;
 upd('players',id,{t:s.value,h:[...(p.h||[]),[s.value,D0()]]})});
@@ -258,7 +261,8 @@ if(ev.target.closest('#th')){const r=document.documentElement;r.dataset.theme=(r
 if((v=g('data-tab'))!==null){tab=v;q='';$('q').value='';return render()}
 if((v=g('data-sort'))!==null){sort=v;return render()}
 if((v=g('data-lgf'))!==null){lgf=v;return render()}
-if((v=g('data-mv'))!==null){mv=v;return render()}
+if((v=g('data-mvw'))!==null){mv=v;return render()}
+if(g('data-msx')!==null){msa=msb='';return render()}
 if((v=g('data-ts'))!==null){ts=v;return render()}
 if((v=g('data-sl'))!==null){sl=v;return render()}
 if(g('data-apt')!==null){ap=!ap;return renderAP()}
