@@ -156,14 +156,17 @@ return Object.values(r).map(x=>({...x,GD:x.F-x.A,Pts:x.W*3+x.D})).sort((a,b)=>b.
 function players(){const p={};Object.entries(S.players).forEach(([id,x])=>p[id]={id,n:x.n,t:x.t,G:0,A:0,Y:0,R:0});
 S.matches.filter(m=>m.st!='NS').forEach(m=>m.ev.forEach(x=>{const y=p[x[1]];if(!y)return;
 if(x[2]=='G'){y.G++;if(x[3]&&p[x[3]])p[x[3]].A++}else y[x[2]]++}));return Object.values(p)}
+// 부전: 리그 팀 수가 홀수이면 라운드마다 경기가 없는 팀이 한 팀 생긴다. 그 라운드의 경기가 모두 들어오면 자동으로 부전팀을 보여 준다.
+const byeOf=(lg,rd)=>{if(!rd||!/^[AB]$/.test(lg))return'';const ts=Object.keys(S.teams).filter(k=>S.teams[k].lg==lg);if(ts.length%2==0||ts.length<3)return'';const ms=S.matches.filter(x=>x.lg==lg&&x.rd==rd&&!x.sg);if(ms.length*2!=ts.length-1)return'';const u=new Set();ms.forEach(x=>{u.add(x.h);u.add(x.a)});const r=ts.filter(k=>!u.has(k));return r.length==1?r[0]:''};
+const byeRow=(m,bf)=>{if(m.sg)return'';const k=byeOf(m.lg,m.rd);return k&&(!bf||bf(k))?`<div style="text-align:center;color:var(--mut);font-size:13px;padding:9px;border:1px dashed var(--ln);border-radius:10px;margin-bottom:6px">부전 · ${dot(k)} ${tn(k)}</div>`:''};
 function row(m){const s=sc(m);
 return `<button class="m ${isLive(m)?'live':''}" data-m="${e(m.id)}"><span class="t">${tn(m.h)}${dot(m.h)}</span><span><span class="sc">${m.st=='NS'?'vs':s[0]+' : '+s[1]}</span><small>${lab(m)} · ${e(String(m.date||'').slice(5).replace('-','/'))}</small></span><span class="t">${dot(m.a)}${tn(m.a)}</span></button>`}
-function list(ms,why){if(!ms.length)return`<div class="empty">${why}</div>`;
+function list(ms,why,bf){if(!ms.length)return`<div class="empty">${why}</div>`;
 const g={};ms.forEach(m=>{const k=rdl(m)?(m.lg||'')+'|'+rdl(m):'d|'+m.date;(g[k]=g[k]||[]).push(m)});
 const first=k=>g[k].map(m=>m.date).sort()[0];
 return Object.keys(g).sort((a,b)=>first(a)<first(b)?-1:first(a)>first(b)?1:(g[a][0].lg>g[b][0].lg?1:-1)).map(k=>{const m0=g[k][0];let h;
 if(rdl(m0))h=`${lgf?'':(LG[m0.lg]||'')+' '}${rdl(m0)}`;else{const n=new Date(m0.date+'T00:00');h=`${n.getMonth()+1}월 ${n.getDate()}일 ${'일월화수목금토'[n.getDay()]}요일${m0.date==D0()?' (오늘)':''}`}
-return`<div class="day">${h}</div>`+g[k].sort((a,b)=>a.date<b.date?-1:1).map(row).join('')}).join('')}
+return`<div class="day">${h}</div>`+g[k].sort((a,b)=>a.date<b.date?-1:1).map(row).join('')+(rdl(m0)?byeRow(m0,bf):'')}).join('')}
 const pills=(a,cur,at)=>`<div class="sel">${a.map(([v,l])=>`<button ${at}="${v}" class="${cur==v?'on':''}">${l}</button>`).join('')}</div>`;
 const stars=k=>`<button class="star ${fav.includes(k)?'on':''}" data-fav="${k}" aria-label="${tn(k)} 즐겨찾기">${fav.includes(k)?'★':'☆'}</button>`;
 const tOpts=()=>Object.keys(S.teams).map(k=>`<option value="${k}">${tn(k)} (${S.teams[k].lg})</option>`).join('');
@@ -184,7 +187,7 @@ function views(){
 if(!ok())return`<div class="empty">${cfgMissing?'Firebase 설정이 필요합니다. README의 설정 방법을 따라 주세요.':dbOff?'데이터베이스에 연결할 수 없습니다. 잠시 후 다시 시도하세요.':loadErr?'데이터를 불러오지 못했습니다. 페이지를 새로 열어 주세요.':slow?'연결이 느립니다. 잠시만 기다려 주세요…':'불러오는 중…'}</div>`;
 if(q)return found();
 if(tab=='m')return pills([['','전체'],['A','A리그'],['B','B리그'],['PO','승강전'],['T','토너먼트'],['CP','A리그 우승 PO']],lgf,'data-lgf')+list(S.matches.filter(m=>!lgf||m.lg==lgf),admin?'경기가 없습니다. 관리 탭에서 경기를 추가하세요.':'등록된 경기가 없습니다.');
-if(tab=='f')return list(S.matches.filter(m=>fav.includes(m.h)||fav.includes(m.a)),'팀 탭에서 ☆를 눌러 즐겨찾기를 추가하세요.');
+if(tab=='f')return list(S.matches.filter(m=>fav.includes(m.h)||fav.includes(m.a)),'팀 탭에서 ☆를 눌러 즐겨찾기를 추가하세요.',k=>fav.includes(k));
 if(tab=='a')return manage();
 if(tab=='s'){const t=table(sl),n=S.slots;
 return pills([['A','A리그'],['B','B리그']],sl,'data-sl')+(t.length?`<div class="sc2"><table><tr><th>#</th><th class="n">팀</th><th>경기</th><th>승</th><th>무</th><th>패</th><th>득실</th><th>승점</th></tr>`+t.map((x,i)=>{const u=sl=='B'&&i<n,d=sl=='A'&&t.length>n&&i>=t.length-n,c=sl=='A'&&!d&&i<CP();
@@ -219,7 +222,7 @@ ${admin?`<div class="adm"><div class="fr"><label>소속 변경</label><select da
 const k=open.t;if(!S.teams[k]){open=null;return''}const f=table(S.teams[k].lg).find(x=>x.k==k),pl=players().filter(p=>p.t==k);
 return`<div class="ov" data-close><div class="sh"><h2>${dot(k)} ${tn(k)} ${stars(k)}</h2><small style="color:var(--mut)">${LG[S.teams[k].lg]}</small><div class="form" style="margin-top:6px">${(f?f.f.slice(-5):[]).map(x=>`<i class="${x}">${{W:'승',D:'무',L:'패'}[x]}</i>`).join('')||'<small>경기 기록 없음</small>'}</div>
 <h2 style="margin-top:16px">선수단</h2>${pl.length?ptable(pl):'<div class="empty">등록된 선수가 없습니다.</div>'}
-<h2 style="margin-top:16px">경기</h2>${S.matches.filter(m=>m.h==k||m.a==k).map(row).join('')}</div></div>`}
+<h2 style="margin-top:16px">경기</h2>${S.matches.filter(m=>m.h==k||m.a==k).map(row).join('')}${(()=>{const l=S.teams[k].lg,rs=[...new Set(S.matches.filter(m=>m.lg==l&&!m.sg&&m.rd).map(m=>+m.rd))].sort((a,b)=>a-b).filter(r=>byeOf(l,r)==k);return rs.length?`<div style="color:var(--mut);font-size:13px;margin-top:8px">부전: ${rs.map(r=>r+'라운드').join(', ')}</div>`:''})()}</div></div>`}
 // 다시 그릴 때 입력 중이던 칸의 내용과 커서를 그대로 둔다
 function keep(fn){const a=document.activeElement,id=a&&a.id,tx=!!id&&id!='q'&&((a.tagName=='INPUT'&&!['checkbox','button','color'].includes(a.type))||a.tagName=='SELECT');
 const v=tx?a.value:null,s=tx&&a.selectionStart!=null?[a.selectionStart,a.selectionEnd]:null;
@@ -230,7 +233,7 @@ $('tabs').innerHTML=T.map(t=>`<button data-tab="${t[0]}" class="${tab==t[0]&&!q?
 const sh=document.querySelector('.sh'),st=sh?sh.scrollTop:0,key=JSON.stringify(open);$('v').innerHTML=views();$('ov').innerHTML=sheet();const nw=document.querySelector('.sh');if(nw&&key==lastKey)nw.scrollTop=st;lastKey=key;renderAP()});status()}
 function renderAP(){$('ap').innerHTML=(ap?(admin?`<div class="pp"><b>관리자 모드</b><button class="nb" data-apgo>관리 탭 열기</button><button class="nb dn" data-aplock>잠그기</button></div>`:`<div class="pp"><input id="apw" type="password" inputmode="numeric" placeholder="비밀번호" autocomplete="off"><button class="nb" data-apok>확인</button></div>`):'')+`<button class="ab" data-apt>${admin?'관리자 ●':'관리자'}</button>`}
 async function tryPw(){const w=$('apw');if(!w)return;if(!authApi)return toast('로그인을 사용할 수 없습니다');
-try{await authApi.signInWithEmailAndPassword(auth,window.FIREBASE_CONFIG.adminEmail,w.value);admin=true;ap=false;tab='a';q='';$('q').value='';render()}catch(x){toast('비밀번호가 맞지 않습니다');w.value=''}}
+try{await authApi.signInWithEmailAndPassword(auth,window.FIREBASE_CONFIG.adminEmail,w.value.length<6?w.value+'00':w.value);admin=true;ap=false;tab='a';q='';$('q').value='';render()}catch(x){toast('로그인 실패: '+(x&&x.code||x));w.value=''}}
 document.addEventListener('keydown',ev=>{if(ev.key=='Enter'&&ev.target.id=='apw')tryPw()});
 $('q').addEventListener('input',x=>{q=x.target.value.trim();render()});
 document.addEventListener('change',ev=>{const l=ev.target.closest('[data-lu]');
