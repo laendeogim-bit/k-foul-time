@@ -97,7 +97,7 @@ const pn=i=>e(S.players[i]?S.players[i].n:'?');
 const col=c=>/^#[0-9a-f]{6}$/i.test(c)?c:'#888888';
 const dot=k=>`<i class="dot" style="background:${col(S.teams[k]?S.teams[k].c:'')}"></i>`;
 const SG={R16:'16강전',QF:'8강전',SF:'4강전',P3:'3·4위전',F:'결승전'},LG={A:'A리그',B:'B리그',PO:'승강전',T:'토너먼트',CP:'A리그 우승 PO',F:'친선'},ST={NS:'경기 전','1H':'전반',HT:'하프타임','2H':'후반',FT:'경기 후'};
-let tab='m',mv='u',ts='d',msa='',msb='',rtd={},nd={id:'',t:'',b:'',d:'',p:false},open=null,sort='G',fav=[],admin=false,cf='',lgf='',sl='A',q='',lastKey='',ap=false;
+let tab='m',mv='u',ts='d',msa='',msb='',rtd={},nd={id:'',t:'',b:'',d:'',p:false,im:[]},open=null,sort='G',fav=[],admin=false,cf='',lgf='',sl='A',q='',lastKey='',ap=false;
 let db=null,authApi=null,auth=null,cfgMissing=false,dbOff=false,loadErr=false,slow=false,errMsg='',pend=0,chain=Promise.resolve(),got={},fc={},tmr=0,prev={};
 try{fav=JSON.parse(localStorage.getItem('fav')||'[]')}catch(x){}
 try{prev=JSON.parse(localStorage.getItem('g')||'{}')}catch(x){}
@@ -202,10 +202,17 @@ return`<div class="day">${a&&b?tn(a)+' vs '+tn(b):tn(a||b)+' 경기'} (예정·�
 const mvPills=()=>pills([['u','예정·진행'],['p','저번 경기']],mv,'data-mvw');
 const mvF=ms=>ms.filter(m=>mv=='p'?m.st=='FT':m.st!='FT');
 const mvWhy=a=>mv=='p'?'끝난 경기가 아직 없습니다.':a;
+// 사진은 Storage(유료 플랜 필요) 대신 브라우저에서 줄여서 뉴스 문서 안에 넣는다. 문서 한도(1MB) 때문에 최대 4장, 합계 약 850KB.
+function shrink(src,mx,q){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const r=Math.min(1,mx/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*r));c.height=Math.max(1,Math.round(im.height*r));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',q))};im.onerror=()=>no(new Error('read'));im.src=src})}
+async function addImgs(fl){const fs=[...fl].filter(f=>/^image\//.test(f.type));if(!fs.length)return toast('사진 파일을 고르세요');
+if((nd.im||[]).length+fs.length>4)return toast('사진은 최대 4장까지 넣을 수 있습니다');toast('사진을 처리하는 중입니다');
+try{let out=[...(nd.im||[])];for(const f of fs){const u=URL.createObjectURL(f);try{out.push(await shrink(u,1000,.72))}finally{URL.revokeObjectURL(u)}}
+const sz=a=>a.reduce((s,x)=>s+x.length,0);if(sz(out)>850000)out=await Promise.all(out.map(x=>shrink(x,720,.6)));
+if(sz(out)>850000)return toast('사진 용량이 너무 큽니다. 장수를 줄여 주세요');nd.im=out;render()}catch(x){toast('사진을 읽지 못했습니다. JPG나 PNG 파일을 써 주세요')}}
 function newsView(){
 const a=[...S.news].sort((x,y)=>(+!!y.pin)-(+!!x.pin)||((x.d||'')<(y.d||'')?1:(x.d||'')>(y.d||'')?-1:0)||(y.c||0)-(x.c||0));
-const box=admin?`<div class="adm" style="margin-bottom:14px"><h3>${nd.id?'뉴스 수정':'뉴스 작성'}</h3><div class="fr"><input id="nwt" data-nw="t" placeholder="제목" value="${e(nd.t)}"></div><textarea id="nwb" data-nw="b" rows="5" placeholder="내용" style="width:100%;box-sizing:border-box">${e(nd.b)}</textarea><div class="fr"><input id="nwd" type="date" data-nw="d" value="${e(nd.d||D0())}"><label><input type="checkbox" data-nw="p" ${nd.p?'checked':''}> 공지로 고정</label><button data-savn>${nd.id?'수정 저장':'게시'}</button>${nd.id?'<button class="nb" data-cann>취소</button>':''}</div></div>`:'';
-return box+(a.length?a.map(n=>`<div style="padding:12px 0;border-bottom:1px solid var(--ln)"><div style="display:flex;gap:8px;align-items:center"><b style="flex:1">${e(n.t)}</b>${n.pin?'<span class="tag">공지</span>':''}</div><small style="color:var(--mut)">${e(String(n.d||'').replace(/-/g,'.'))}</small><div style="white-space:pre-wrap;margin-top:6px;overflow-wrap:anywhere">${e(n.b||'')}</div>${admin?`<div class="fr" style="margin-top:8px"><button class="nb" data-edn="${n.id}">수정</button><button class="nb dn" data-deln="${n.id}">${cf=='n'+n.id?'한 번 더 누르면 삭제':'삭제'}</button></div>`:''}</div>`).join(''):'<div class="empty">등록된 뉴스가 없습니다.</div>')}
+const box=admin?`<div class="adm" style="margin-bottom:14px"><h3>${nd.id?'뉴스 수정':'뉴스 작성'}</h3><div class="fr"><input id="nwt" data-nw="t" placeholder="제목" value="${e(nd.t)}"></div><textarea id="nwb" data-nw="b" rows="5" placeholder="내용" style="width:100%;box-sizing:border-box">${e(nd.b)}</textarea><div class="fr"><label class="nb" style="cursor:pointer">사진 추가<input id="nwi" data-nwi type="file" accept="image/*" multiple hidden></label><small style="color:var(--mut)">최대 4장 · 자동으로 줄여서 저장</small></div>${(nd.im||[]).length?`<div>${nd.im.map((s,i)=>`<span style="position:relative;display:inline-block;margin:6px 8px 0 0"><img src="${s}" alt="" style="height:72px;border-radius:8px;display:block"><button class="nb" data-rmi="${i}" aria-label="사진 삭제" style="position:absolute;top:-6px;right:-6px;padding:0 6px">✕</button></span>`).join('')}</div>`:''}<div class="fr"><input id="nwd" type="date" data-nw="d" value="${e(nd.d||D0())}"><label><input type="checkbox" data-nw="p" ${nd.p?'checked':''}> 공지로 고정</label><button data-savn>${nd.id?'수정 저장':'게시'}</button>${nd.id?'<button class="nb" data-cann>취소</button>':''}</div></div>`:'';
+return box+(a.length?a.map(n=>`<div style="padding:12px 0;border-bottom:1px solid var(--ln)"><div style="display:flex;gap:8px;align-items:center"><b style="flex:1">${e(n.t)}</b>${n.pin?'<span class="tag">공지</span>':''}</div><small style="color:var(--mut)">${e(String(n.d||'').replace(/-/g,'.'))}</small><div style="white-space:pre-wrap;margin-top:6px;overflow-wrap:anywhere">${e(n.b||'')}</div>${(n.im||[]).map(s=>`<img src="${e(s)}" alt="" loading="lazy" style="width:100%;border-radius:10px;margin-top:8px;display:block">`).join('')}${admin?`<div class="fr" style="margin-top:8px"><button class="nb" data-edn="${n.id}">수정</button><button class="nb dn" data-deln="${n.id}">${cf=='n'+n.id?'한 번 더 누르면 삭제':'삭제'}</button></div>`:''}</div>`).join(''):'<div class="empty">등록된 뉴스가 없습니다.</div>')}
 function views(){
 if(!ok())return`<div class="empty">${cfgMissing?'Firebase 설정이 필요합니다. README의 설정 방법을 따라 주세요.':dbOff?'데이터베이스에 연결할 수 없습니다. 잠시 후 다시 시도하세요.':loadErr?'데이터를 불러오지 못했습니다. 페이지를 새로 열어 주세요.':slow?'연결이 느립니다. 잠시만 기다려 주세요…':'불러오는 중…'}</div>`;
 if(q)return found();
@@ -265,7 +272,8 @@ try{await authApi.signInWithEmailAndPassword(auth,window.FIREBASE_CONFIG.adminEm
 document.addEventListener('keydown',ev=>{if(ev.key=='Enter'&&ev.target.id=='apw')tryPw()});
 $('q').addEventListener('input',x=>{q=x.target.value.trim();render()});
 document.addEventListener('input',ev=>{const x=ev.target.closest('[data-rt]');if(x)rtd[x.dataset.rt]=x.value;const w=ev.target.closest('[data-nw]');if(w){const k=w.dataset.nw;nd[k]=k=='p'?w.checked:w.value}});
-document.addEventListener('change',ev=>{const sx=ev.target.closest('[data-ms]');if(sx){if(sx.dataset.ms=='a')msa=sx.value;else msb=sx.value;return render()}
+document.addEventListener('change',ev=>{const fi=ev.target.closest('[data-nwi]');if(fi){const fl=[...fi.files];fi.value='';addImgs(fl);return}
+const sx=ev.target.closest('[data-ms]');if(sx){if(sx.dataset.ms=='a')msa=sx.value;else msb=sx.value;return render()}
 const l=ev.target.closest('[data-lu]');
 if(l&&admin&&open&&open.m!=null){const mm=M(open.m);if(!mm)return;const[sd,id]=l.dataset.lu.split(':'),lu=cl(mm.lu||{h:[],a:[]});const a=lu[sd]=lu[sd]||[],i=a.indexOf(id);if(l.checked&&i<0)a.push(id);if(!l.checked&&i>=0)a.splice(i,1);return upd('matches',mm.id,{lu})}
 const s=ev.target.closest('[data-mv]');if(!s||!admin)return;const id=s.dataset.mv,p=S.players[id];if(!p||p.t==s.value)return;
@@ -280,11 +288,12 @@ if((v=g('data-tab'))!==null){tab=v;q='';$('q').value='';return render()}
 if((v=g('data-sort'))!==null){sort=v;return render()}
 if((v=g('data-lgf'))!==null){lgf=v;return render()}
 if((v=g('data-mvw'))!==null){mv=v;return render()}
-if((v=g('data-edn'))!==null){const n=S.news.find(x=>x.id==v);if(n)nd={id:n.id,t:n.t||'',b:n.b||'',d:n.d||'',p:!!n.pin};return render()}
-if(g('data-cann')!==null){nd={id:'',t:'',b:'',d:'',p:false};return render()}
-if((v=g('data-deln'))!==null){if(cf!='n'+v){cf='n'+v;return render()}cf='';if(nd.id==v)nd={id:'',t:'',b:'',d:'',p:false};del('news',v);return render()}
+if((v=g('data-edn'))!==null){const n=S.news.find(x=>x.id==v);if(n)nd={id:n.id,t:n.t||'',b:n.b||'',d:n.d||'',p:!!n.pin,im:[...(n.im||[])]};return render()}
+if((v=g('data-rmi'))!==null){(nd.im||[]).splice(+v,1);return render()}
+if(g('data-cann')!==null){nd={id:'',t:'',b:'',d:'',p:false,im:[]};return render()}
+if((v=g('data-deln'))!==null){if(cf!='n'+v){cf='n'+v;return render()}cf='';if(nd.id==v)nd={id:'',t:'',b:'',d:'',p:false,im:[]};del('news',v);return render()}
 if(g('data-savn')!==null){const t0=(nd.t||'').trim(),b0=(nd.b||'').trim();if(!t0)return toast('제목을 입력하세요');if(!b0)return toast('내용을 입력하세요');const id=nd.id||'n'+Date.now().toString(36)+Math.floor(Math.random()*99),prev=S.news.find(x=>x.id==id);
-const doc={t:t0,b:b0,d:nd.d||D0(),pin:!!nd.p,c:prev&&prev.c?prev.c:Date.now()};nd={id:'',t:'',b:'',d:'',p:false};put('news',id,doc);return render()}
+const doc={t:t0,b:b0,d:nd.d||D0(),pin:!!nd.p,im:nd.im||[],c:prev&&prev.c?prev.c:Date.now()};nd={id:'',t:'',b:'',d:'',p:false,im:[]};put('news',id,doc);return render()}
 if(g('data-msx')!==null){msa=msb='';return render()}
 if((v=g('data-ts'))!==null){ts=v;return render()}
 if((v=g('data-sl'))!==null){sl=v;return render()}
