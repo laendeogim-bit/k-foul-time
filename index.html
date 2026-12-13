@@ -89,15 +89,15 @@ h3{font:400 17px "Black Han Sans",sans-serif;margin:18px 0 6px}.dn{color:var(--r
 <script>
 const $=id=>document.getElementById(id);
 // 모든 데이터는 공유 DB(league/config, teams, players, matches)에 있고, 변경이 생기면 열려 있는 모든 화면이 바로 갱신된다.
-const S={slots:1,cp:null,teams:{},players:{},matches:[]};
+const S={slots:1,cp:null,teams:{},players:{},matches:[],news:[]};
 const cl=x=>JSON.parse(JSON.stringify(x));
 const e=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tn=k=>e(S.teams[k]?S.teams[k].n:'?');
 const pn=i=>e(S.players[i]?S.players[i].n:'?');
 const col=c=>/^#[0-9a-f]{6}$/i.test(c)?c:'#888888';
 const dot=k=>`<i class="dot" style="background:${col(S.teams[k]?S.teams[k].c:'')}"></i>`;
-const SG={R16:'16강전',QF:'8강전',SF:'4강전',P3:'3·4위전',F:'결승전'},LG={A:'A리그',B:'B리그',PO:'승강전',T:'토너먼트',CP:'A리그 우승 PO'},ST={NS:'경기 전','1H':'전반',HT:'하프타임','2H':'후반',FT:'경기 후'};
-let tab='m',mv='u',ts='d',msa='',msb='',rtd={},open=null,sort='G',fav=[],admin=false,cf='',lgf='',sl='A',q='',lastKey='',ap=false;
+const SG={R16:'16강전',QF:'8강전',SF:'4강전',P3:'3·4위전',F:'결승전'},LG={A:'A리그',B:'B리그',PO:'승강전',T:'토너먼트',CP:'A리그 우승 PO',F:'친선'},ST={NS:'경기 전','1H':'전반',HT:'하프타임','2H':'후반',FT:'경기 후'};
+let tab='m',mv='u',ts='d',msa='',msb='',rtd={},nd={id:'',t:'',b:'',d:'',p:false},open=null,sort='G',fav=[],admin=false,cf='',lgf='',sl='A',q='',lastKey='',ap=false;
 let db=null,authApi=null,auth=null,cfgMissing=false,dbOff=false,loadErr=false,slow=false,errMsg='',pend=0,chain=Promise.resolve(),got={},fc={},tmr=0,prev={};
 try{fav=JSON.parse(localStorage.getItem('fav')||'[]')}catch(x){}
 try{prev=JSON.parse(localStorage.getItem('g')||'{}')}catch(x){}
@@ -143,7 +143,8 @@ if(!db){dbOff=true;render();return}
 db.doc('league/config').onSnapshot(s=>{const d=s.exists?s.data():{};S.slots=d.slots==null?1:Math.max(0,+d.slots||0);S.cp=d.cp==null?null:Math.max(0,+d.cp||0);note('c',s)},onErr);
 db.collection('teams').onSnapshot(s=>{const t={};s.docs.forEach(d=>t[d.id]=cl(d.data()));S.teams=t;note('t',s)},onErr);
 db.collection('players').onSnapshot(s=>{const t={};s.docs.forEach(d=>t[d.id]=cl(d.data()));S.players=t;note('p',s)},onErr);
-db.collection('matches').onSnapshot(s=>{S.matches=s.docs.map(d=>({ev:[],lu:{h:[],a:[]},...cl(d.data()),id:d.id}));note('m',s)},onErr)}
+db.collection('matches').onSnapshot(s=>{S.matches=s.docs.map(d=>({ev:[],lu:{h:[],a:[]},...cl(d.data()),id:d.id}));note('m',s)},onErr);
+db.collection('news').onSnapshot(s=>{S.news=s.docs.map(d=>({...cl(d.data()),id:d.id}));note('n',s)},onErr)}
 // 즐겨찾기 팀의 골 알림: 화면이 열려 있는 동안 새 골이 들어오면 바로 띄우고, 닫혀 있던 사이의 골은 다시 열 때 띄운다
 function goals(){if(!ok())return;const n={};
 S.matches.forEach(m=>{const s=sc(m);n[m.id]=s;const o=prev[m.id];
@@ -161,8 +162,8 @@ const ratBox=m=>{if(m.st!='FT'||!['h','a'].some(sd=>Object.keys((m.rt||{})[sd]||
 return'<h2 style="margin-top:16px">선수 평점</h2><div class="ros">'+['h','a'].map(sd=>{const k=sd=='h'?m.h:m.a,a=Object.entries(m.rt[sd]||{}).filter(([i])=>S.players[i]).sort((x,y)=>y[1]-x[1]);
 return`<div${sd=='a'?' style="text-align:right"':''}><b>${tn(k)}</b>${a.map(([i,r])=>`<div>${lk(i)} <b>${r.toFixed(1)}</b>${mm.includes(i)?' <span class="tag">MoM</span>':''}</div>`).join('')||'<div><small style="color:var(--mut)">평점 없음</small></div>'}</div>`}).join('')+'</div>'};
 function players(){const p={};Object.entries(S.players).forEach(([id,x])=>p[id]={id,n:x.n,t:x.t,G:0,A:0,Y:0,R:0,Rs:0,Rn:0,M:0,V:-1});
-S.matches.filter(m=>m.st!='NS').forEach(m=>m.ev.forEach(x=>{const y=p[x[1]];if(!y)return;
-if(x[2]=='G'){y.G++;if(x[3]&&p[x[3]])p[x[3]].A++}else y[x[2]]++}));S.matches.filter(m=>m.st=='FT'&&m.rt).forEach(m=>{const mm=mom(m);['h','a'].forEach(sd=>Object.entries(m.rt[sd]||{}).forEach(([i,r])=>{const y=p[i];if(!y||typeof r!='number')return;y.Rs+=r;y.Rn++;if(mm.includes(i))y.M++}))});
+S.matches.filter(m=>m.st!='NS'&&m.lg!='F').forEach(m=>m.ev.forEach(x=>{const y=p[x[1]];if(!y)return;
+if(x[2]=='G'){y.G++;if(x[3]&&p[x[3]])p[x[3]].A++}else y[x[2]]++}));S.matches.filter(m=>m.st=='FT'&&m.rt&&m.lg!='F').forEach(m=>{const mm=mom(m);['h','a'].forEach(sd=>Object.entries(m.rt[sd]||{}).forEach(([i,r])=>{const y=p[i];if(!y||typeof r!='number')return;y.Rs+=r;y.Rn++;if(mm.includes(i))y.M++}))});
 Object.values(p).forEach(y=>{y.V=y.Rn?y.Rs/y.Rn:-1});return Object.values(p)}
 // 부전: 리그 팀 수가 홀수이면 라운드마다 경기가 없는 팀이 한 팀 생긴다. 그 라운드의 경기가 모두 들어오면 자동으로 부전팀을 보여 준다.
 const byeOf=(lg,rd)=>{if(!rd||!/^[AB]$/.test(lg))return'';const ts=Object.keys(S.teams).filter(k=>S.teams[k].lg==lg);if(ts.length%2==0||ts.length<3)return'';const ms=S.matches.filter(x=>x.lg==lg&&x.rd==rd&&!x.sg);if(ms.length*2!=ts.length-1)return'';const u=new Set();ms.forEach(x=>{u.add(x.h);u.add(x.a)});const r=ts.filter(k=>!u.has(k));return r.length==1?r[0]:''};
@@ -201,11 +202,16 @@ return`<div class="day">${a&&b?tn(a)+' vs '+tn(b):tn(a||b)+' 경기'} (예정·�
 const mvPills=()=>pills([['u','예정·진행'],['p','저번 경기']],mv,'data-mvw');
 const mvF=ms=>ms.filter(m=>mv=='p'?m.st=='FT':m.st!='FT');
 const mvWhy=a=>mv=='p'?'끝난 경기가 아직 없습니다.':a;
+function newsView(){
+const a=[...S.news].sort((x,y)=>(+!!y.pin)-(+!!x.pin)||((x.d||'')<(y.d||'')?1:(x.d||'')>(y.d||'')?-1:0)||(y.c||0)-(x.c||0));
+const box=admin?`<div class="adm" style="margin-bottom:14px"><h3>${nd.id?'뉴스 수정':'뉴스 작성'}</h3><div class="fr"><input id="nwt" data-nw="t" placeholder="제목" value="${e(nd.t)}"></div><textarea id="nwb" data-nw="b" rows="5" placeholder="내용" style="width:100%;box-sizing:border-box">${e(nd.b)}</textarea><div class="fr"><input id="nwd" type="date" data-nw="d" value="${e(nd.d||D0())}"><label><input type="checkbox" data-nw="p" ${nd.p?'checked':''}> 공지로 고정</label><button data-savn>${nd.id?'수정 저장':'게시'}</button>${nd.id?'<button class="nb" data-cann>취소</button>':''}</div></div>`:'';
+return box+(a.length?a.map(n=>`<div style="padding:12px 0;border-bottom:1px solid var(--ln)"><div style="display:flex;gap:8px;align-items:center"><b style="flex:1">${e(n.t)}</b>${n.pin?'<span class="tag">공지</span>':''}</div><small style="color:var(--mut)">${e(String(n.d||'').replace(/-/g,'.'))}</small><div style="white-space:pre-wrap;margin-top:6px;overflow-wrap:anywhere">${e(n.b||'')}</div>${admin?`<div class="fr" style="margin-top:8px"><button class="nb" data-edn="${n.id}">수정</button><button class="nb dn" data-deln="${n.id}">${cf=='n'+n.id?'한 번 더 누르면 삭제':'삭제'}</button></div>`:''}</div>`).join(''):'<div class="empty">등록된 뉴스가 없습니다.</div>')}
 function views(){
 if(!ok())return`<div class="empty">${cfgMissing?'Firebase 설정이 필요합니다. README의 설정 방법을 따라 주세요.':dbOff?'데이터베이스에 연결할 수 없습니다. 잠시 후 다시 시도하세요.':loadErr?'데이터를 불러오지 못했습니다. 페이지를 새로 열어 주세요.':slow?'연결이 느립니다. 잠시만 기다려 주세요…':'불러오는 중…'}</div>`;
 if(q)return found();
-if(tab=='m')return msBox()+(msa||msb?msResult():mvPills()+pills([['','전체'],['A','A리그'],['B','B리그'],['PO','승강전'],['T','토너먼트'],['CP','A리그 우승 PO']],lgf,'data-lgf')+list(mvF(S.matches.filter(m=>!lgf||m.lg==lgf)),mvWhy(S.matches.length?'예정된 경기가 없습니다. 끝난 경기는 저번 경기 탭에서 볼 수 있습니다.':admin?'경기가 없습니다. 관리 탭에서 경기를 추가하세요.':'등록된 경기가 없습니다.'),null,mv=='p'));
+if(tab=='m')return msBox()+(msa||msb?msResult():mvPills()+pills([['','전체'],['A','A리그'],['B','B리그'],['PO','승강전'],['T','토너먼트'],['CP','A리그 우승 PO'],['F','친선']],lgf,'data-lgf')+list(mvF(S.matches.filter(m=>!lgf||m.lg==lgf)),mvWhy(S.matches.length?'예정된 경기가 없습니다. 끝난 경기는 저번 경기 탭에서 볼 수 있습니다.':admin?'경기가 없습니다. 관리 탭에서 경기를 추가하세요.':'등록된 경기가 없습니다.'),null,mv=='p'));
 if(tab=='f')return mvPills()+list(mvF(S.matches.filter(m=>fav.includes(m.h)||fav.includes(m.a))),mvWhy(fav.length?'예정된 경기가 없습니다. 끝난 경기는 저번 경기 탭에서 볼 수 있습니다.':'팀 탭에서 ☆를 눌러 즐겨찾기를 추가하세요.'),k=>fav.includes(k),mv=='p');
+if(tab=='n')return newsView();
 if(tab=='a')return manage();
 if(tab=='s'){const t=table(sl),n=S.slots;
 return pills([['A','A리그'],['B','B리그']],sl,'data-sl')+(t.length?`<div class="sc2"><table><tr><th>#</th><th class="n">팀</th><th>경기</th><th>승</th><th>무</th><th>패</th><th>득실</th><th>승점</th></tr>`+t.map((x,i)=>{const u=sl=='B'&&i<n,d=sl=='A'&&t.length>n&&i>=t.length-n,c=sl=='A'&&!d&&i<CP();
@@ -246,11 +252,11 @@ return`<div class="ov" data-close><div class="sh"><h2>${dot(k)} ${tn(k)} ${stars
 <h2 style="margin-top:16px">선수단</h2>${pl.length?ptable(pl):'<div class="empty">등록된 선수가 없습니다.</div>'}
 <h2 style="margin-top:16px">경기</h2>${pills([['d','최근순'],['a','오래된순']],ts,'data-ts')}${S.matches.filter(m=>m.h==k||m.a==k).sort((a,b)=>((a.date+' '+(a.tm||'00:00'))<(b.date+' '+(b.tm||'00:00'))?-1:1)*(ts=='a'?1:-1)).map(row).join('')||'<div class="empty">경기 기록이 없습니다.</div>'}${(()=>{const l=S.teams[k].lg,rs=[...new Set(S.matches.filter(m=>m.lg==l&&!m.sg&&m.rd).map(m=>+m.rd))].sort((a,b)=>a-b).filter(r=>byeOf(l,r)==k);return rs.length?`<div style="color:var(--mut);font-size:13px;margin-top:8px">부전: ${rs.map(r=>r+'라운드').join(', ')}</div>`:''})()}</div></div>`}
 // 다시 그릴 때 입력 중이던 칸의 내용과 커서를 그대로 둔다
-function keep(fn){const a=document.activeElement,id=a&&a.id,tx=!!id&&id!='q'&&((a.tagName=='INPUT'&&!['checkbox','button','color'].includes(a.type))||a.tagName=='SELECT');
+function keep(fn){const a=document.activeElement,id=a&&a.id,tx=!!id&&id!='q'&&((a.tagName=='INPUT'&&!['checkbox','button','color'].includes(a.type))||a.tagName=='SELECT'||a.tagName=='TEXTAREA');
 const v=tx?a.value:null,s=tx&&a.selectionStart!=null?[a.selectionStart,a.selectionEnd]:null;
 fn();
 if(tx){const n=$(id);if(n&&n!==a){n.value=v;n.focus();if(s)try{n.setSelectionRange(s[0],s[1])}catch(x){}}}}
-function render(){keep(()=>{const T=[['m','경기'],['f','내 팀'],['s','순위'],['t','팀'],['p','선수']];if(admin)T.push(['a','관리']);
+function render(){keep(()=>{const T=[['m','경기'],['n','뉴스'],['f','내 팀'],['s','순위'],['t','팀'],['p','선수']];if(admin)T.push(['a','관리']);
 $('tabs').innerHTML=T.map(t=>`<button data-tab="${t[0]}" class="${tab==t[0]&&!q?'on':''}">${t[1]}</button>`).join('');
 const sh=document.querySelector('.sh'),st=sh?sh.scrollTop:0,key=JSON.stringify(open);$('v').innerHTML=views();$('ov').innerHTML=sheet();const nw=document.querySelector('.sh');if(nw&&key==lastKey)nw.scrollTop=st;lastKey=key;renderAP()});status()}
 function renderAP(){$('ap').innerHTML=(ap?(admin?`<div class="pp"><b>관리자 모드</b><button class="nb" data-apgo>관리 탭 열기</button><button class="nb dn" data-aplock>잠그기</button></div>`:`<div class="pp"><input id="apw" type="password" inputmode="numeric" placeholder="비밀번호" autocomplete="off"><button class="nb" data-apok>확인</button></div>`):'')+`<button class="ab" data-apt>${admin?'관리자 ●':'관리자'}</button>`}
@@ -258,7 +264,7 @@ async function tryPw(){const w=$('apw');if(!w)return;if(!authApi)return toast('�
 try{await authApi.signInWithEmailAndPassword(auth,window.FIREBASE_CONFIG.adminEmail,w.value.length<6?w.value+'00':w.value);admin=true;ap=false;tab='a';q='';$('q').value='';render()}catch(x){toast('로그인 실패: '+(x&&x.code||x));w.value=''}}
 document.addEventListener('keydown',ev=>{if(ev.key=='Enter'&&ev.target.id=='apw')tryPw()});
 $('q').addEventListener('input',x=>{q=x.target.value.trim();render()});
-document.addEventListener('input',ev=>{const x=ev.target.closest('[data-rt]');if(x)rtd[x.dataset.rt]=x.value});
+document.addEventListener('input',ev=>{const x=ev.target.closest('[data-rt]');if(x)rtd[x.dataset.rt]=x.value;const w=ev.target.closest('[data-nw]');if(w){const k=w.dataset.nw;nd[k]=k=='p'?w.checked:w.value}});
 document.addEventListener('change',ev=>{const sx=ev.target.closest('[data-ms]');if(sx){if(sx.dataset.ms=='a')msa=sx.value;else msb=sx.value;return render()}
 const l=ev.target.closest('[data-lu]');
 if(l&&admin&&open&&open.m!=null){const mm=M(open.m);if(!mm)return;const[sd,id]=l.dataset.lu.split(':'),lu=cl(mm.lu||{h:[],a:[]});const a=lu[sd]=lu[sd]||[],i=a.indexOf(id);if(l.checked&&i<0)a.push(id);if(!l.checked&&i>=0)a.splice(i,1);return upd('matches',mm.id,{lu})}
@@ -267,13 +273,18 @@ upd('players',id,{t:s.value,h:[...(p.h||[]),[s.value,D0()]]})});
 document.addEventListener('click',ev=>{
 const g=a=>{const x=ev.target.closest('['+a+']');return x?x.getAttribute(a):null};
 let v;const m=open&&open.m!=null?M(open.m):null;
-if(g('data-delm')===null&&g('data-clear')===null)cf='';
+if(g('data-delm')===null&&g('data-clear')===null&&g('data-deln')===null)cf='';
 if((v=g('data-fav'))!==null){fav=fav.includes(v)?fav.filter(x=>x!=v):[...fav,v];try{localStorage.setItem('fav',JSON.stringify(fav))}catch(x){}return render()}
 if(ev.target.closest('#th')){const r=document.documentElement;r.dataset.theme=(r.dataset.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'))=='dark'?'light':'dark';return}
 if((v=g('data-tab'))!==null){tab=v;q='';$('q').value='';return render()}
 if((v=g('data-sort'))!==null){sort=v;return render()}
 if((v=g('data-lgf'))!==null){lgf=v;return render()}
 if((v=g('data-mvw'))!==null){mv=v;return render()}
+if((v=g('data-edn'))!==null){const n=S.news.find(x=>x.id==v);if(n)nd={id:n.id,t:n.t||'',b:n.b||'',d:n.d||'',p:!!n.pin};return render()}
+if(g('data-cann')!==null){nd={id:'',t:'',b:'',d:'',p:false};return render()}
+if((v=g('data-deln'))!==null){if(cf!='n'+v){cf='n'+v;return render()}cf='';if(nd.id==v)nd={id:'',t:'',b:'',d:'',p:false};del('news',v);return render()}
+if(g('data-savn')!==null){const t0=(nd.t||'').trim(),b0=(nd.b||'').trim();if(!t0)return toast('제목을 입력하세요');if(!b0)return toast('내용을 입력하세요');const id=nd.id||'n'+Date.now().toString(36)+Math.floor(Math.random()*99),prev=S.news.find(x=>x.id==id);
+const doc={t:t0,b:b0,d:nd.d||D0(),pin:!!nd.p,c:prev&&prev.c?prev.c:Date.now()};nd={id:'',t:'',b:'',d:'',p:false};put('news',id,doc);return render()}
 if(g('data-msx')!==null){msa=msb='';return render()}
 if((v=g('data-ts'))!==null){ts=v;return render()}
 if((v=g('data-sl'))!==null){sl=v;return render()}
@@ -293,7 +304,7 @@ return upd('matches',m.id,{ev:[...m.ev,x]})}
 if((v=g('data-delev'))!==null&&m)return upd('matches',m.id,{ev:m.ev.filter((_,i)=>i!=+v)});
 if(g('data-delm')!==null&&m){if(cf!='m'){cf='m';return render()}cf='';open=null;del('matches',m.id);return render()}
 if(g('data-slots')!==null)return put('league','config',{slots:Math.max(0,+$('sn').value||0),cp:Math.max(0,+$('cn').value||0)});
-if(g('data-addm')!==null){const h=$('ah').value,a=$('aa').value;if(!h||!a||h==a)return toast('서로 다른 두 팀을 고르세요');return put('matches','m'+Date.now().toString(36)+Math.floor(Math.random()*99),{date:$('ad').value||D0(),tm:$('at').value||'',lg:$('al').value,rd:Math.max(0,+$('ar').value||0),sg:$('as').value,h,a,st:'NS',ev:[],lu:{h:[],a:[]}})}
+if(g('data-addm')!==null){const h=$('ah').value,a=$('aa').value;if(!h||!a||h==a)return toast('서로 다른 두 팀을 고르세요');return put('matches','m'+Date.now().toString(36)+Math.floor(Math.random()*99),{date:$('ad').value||D0(),tm:$('at').value||'',lg:$('al').value,rd:$('al').value=='F'?0:Math.max(0,+$('ar').value||0),sg:$('al').value=='F'?'':$('as').value,h,a,st:'NS',ev:[],lu:{h:[],a:[]}})}
 if(g('data-addp')!==null){const n=$('apn').value.trim(),t=$('apt').value;if(!n)return toast('선수 이름을 입력하세요');$('apn').value='';return put('players','p'+Date.now().toString(36)+Math.floor(Math.random()*99),{n,t,h:t?[[t,D0()]]:[]})}
 if((v=g('data-savep'))!==null){const p=S.players[v];if(!p)return;return upd('players',v,{n:$('pnm_'+v).value.trim()||p.n})}
 if((v=g('data-delp'))!==null){if(S.matches.some(x=>x.ev.some(y=>y[1]==v||y[3]==v)))return toast('경기 기록이 있는 선수는 삭제할 수 없습니다');return del('players',v)}
